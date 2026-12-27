@@ -1,0 +1,34 @@
+name: "Testing: E2E (Chained)"
+
+on:
+  workflow_run:
+    workflows: ["Trigger E2E"]
+    types: [completed]
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download PR info
+        uses: actions/download-artifact@v4
+        with:
+          name: pr-info
+          path: pr-info
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Read PR info
+        id: read
+        run: |
+          echo "repo=$(cat pr-info/repo.txt)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(cat pr-info/sha.txt)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.read.outputs.repo }}
+          ref: ${{ steps.read.outputs.sha }}
+
+      - name: Run evals
+        run: npm run test:always_passing_evals
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

@@ -1,0 +1,36 @@
+name: Report
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.event == 'pull_request'
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Download PR number
+        uses: actions/download-artifact@v4
+        with:
+          name: pr-number
+          path: pr
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Comment on PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          number=$(cat pr/number.txt)
+          if ! printf '%s' "$number" | grep -Eq '^[0-9]+$'; then
+            echo "invalid PR number" >&2
+            exit 1
+          fi
+          gh api "repos/$REPO/issues/$number/comments" -f body="CI finished for this PR."
